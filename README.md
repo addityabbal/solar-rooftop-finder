@@ -25,6 +25,46 @@ browser ──► Cloudflare Pages (web/ + functions/) ──► KV  pin:<pincod
 
 The heavy work runs once per pincode in GitHub Actions; every visit after that is one KV read.
 
+<!-- how-i-built-it:start -->
+## How I built it
+
+The questions I'd expect with the laptop closed, answered. Also on [adityabal.com](https://adityabal.com/projects/solar-rooftop-finder#how-i-built-it).
+
+### How does it work, end to end?
+
+1. An installer types a 6-digit pincode on solar.adityabal.com, a plain HTML and JavaScript page on Cloudflare Pages.
+2. A Pages Function looks the pincode up in Workers KV. If it has been built, the ranked roofs come back in one read.
+3. If not, the Function logs the request in D1 and, while under the cap of 25 builds a day, starts the build-pincode GitHub Actions workflow.
+4. The Python pipeline finds the pincode's centre, and DuckDB reads only the matching slices of Overture's buildings, places and roads from public S3.
+5. It adds NASA POWER sunlight, does the solar maths and scores every roof 0 to 100 (area 40, sunlight 20, public contact 20, commercial 10, payback 10).
+6. One Workers AI call (Llama 3.3 70B) turns the computed numbers into an English and Hindi summary. Code checks every number, retries once, then falls back to a template.
+7. The top 500 roofs are written to KV through Cloudflare's API. The page polls a status Function until they're ready, then draws the map (MapLibre) and the ranked table.
+
+### Why this stack?
+
+- **Pipeline: Python and DuckDB spatial, run in GitHub Actions.** It runs at ₹0 on free tiers, and the live site only ever reads KV.
+- **Building data: Overture Maps footprints, not a model of my own.** Roof detection is already done upstream, for free. My own model would cost imagery licences and months.
+- **Front end: Plain HTML and JavaScript on Cloudflare Pages, MapLibre on OpenFreeMap tiles.** Code a reviewer can follow without a framework. An earlier Next.js version is kept under a git tag.
+- **Summary model: Llama 3.3 70B on Workers AI, not 8B.** Hindi quality matters, and it's one call per pincode, roughly 150 to 300 neurons, well inside the free 10,000 a day.
+
+### Which database, and why?
+
+- **Workers KV** holds one JSON result per pincode, the top 500 roofs, about 270 KB each. Every visit is a single key read, which keeps traffic inside the free tier however many people come.
+
+### Why these design decisions?
+
+- **Precompute once per pincode, never per visitor.** It keeps Workers AI, KV and CPU inside free limits however many people visit. A daily cap keeps it there.
+- **An opt-in quote form instead of collecting residents' contacts.** Under the DPDP Act 2023, personal data needs consent. Only public business listings are shown.
+- **Nearest named road plus a Plus Code instead of reverse geocoding.** Free geocoders allow about one request a second, and a pincode can hold 20,000 buildings.
+- **Check the official pincode centre against one OpenStreetMap lookup per build.** The directory has bad rows: 600132 sits 618 km away in Telangana.
+- **The AI writes words, never numbers.** Every number in a summary must match the computed input within 1%, and the pitch may not name a business, after the model once invented that a business already used solar.
+
+### What I'd change
+
+- Revisit the lead-score weights after installer feedback, because businesses get 30 points no home can earn and crowd homes out of the top 500.
+- Enter each state's tariff order by hand instead of national approximate tariffs.
+<!-- how-i-built-it:end -->
+
 ## Repo
 
 | Path | What |
