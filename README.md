@@ -50,6 +50,7 @@ The questions I'd expect with the laptop closed, answered. Also on [adityabal.co
 ### Which database, and why?
 
 - **Workers KV** holds one JSON result per pincode, the top 500 roofs, about 270 KB each. Every visit is a single key read, which keeps traffic inside the free tier however many people come.
+- **D1 (solar-db)** holds the build log (pincode, status, error) and opt-in quote requests, each stored with the exact consent text the person agreed to. The build log has to answer questions KV can't: is this pincode already queued, and how many builds ran today against the cap of 25. Leads need a row each, with the consent text beside them. KV stays for what it does best, one fast read per visit.
 
 ### Why these design decisions?
 
@@ -59,10 +60,15 @@ The questions I'd expect with the laptop closed, answered. Also on [adityabal.co
 - **Check the official pincode centre against one OpenStreetMap lookup per build.** The directory has bad rows: 600132 sits 618 km away in Telangana.
 - **The AI writes words, never numbers.** Every number in a summary must match the computed input within 1%, and the pitch may not name a business, after the model once invented that a business already used solar.
 
+### What AI did, and what I decided
+
+Claude Code wrote most of the code, and every commit is co-authored with it. My part was the brief: an installer as the user, ₹0 a month, no residents' personal data, every number traceable. I made the calls in the decisions log, including keeping the score weights after seeing they favour businesses, and I own the evals that check the AI's numbers.
+
 ### What I'd change
 
 - Revisit the lead-score weights after installer feedback, because businesses get 30 points no home can earn and crowd homes out of the top 500.
 - Enter each state's tariff order by hand instead of national approximate tariffs.
+- At 10 times the pincodes, precompute still holds, but the 25-builds-a-day cap and free Actions minutes become the limit, so I'd pre-build pincodes in batches where installers ask for them. With paying installers, I'd let them mark leads as visited and retune the score from what converts, not from my starting weights.
 <!-- how-i-built-it:end -->
 
 ## Repo
