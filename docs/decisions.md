@@ -5,6 +5,7 @@ pages and a campaign dashboard) is kept under the git tag `v0-nextjs-campaign`.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-26 | Every pincode search needs a Cloudflare Turnstile pass, remembered for 30 minutes in a signed cookie. The quote form has its own switch, `LEADS_OPEN`. | Aditya asked for the same human check on all projects. The separate switch keeps the quote form closed when the Turnstile keys are added. |
 | 2026-11-20 | Rebuilt to the zero-cost plan: Python pipeline in GitHub Actions, results in KV, build log and leads in D1, plain HTML/JS on Cloudflare Pages. Campaign layer dropped from v1. | Runs at ₹0 on free tiers; the live site only reads KV. Code a reviewer can follow without a framework. |
 | 2026-11-20 | Open footprints (Overture, which merges Google and Microsoft AI-detected buildings with OSM) instead of our own vision model. | Roof detection is already done upstream, for free. Our model would cost imagery licences and months. |
 | 2026-11-20 | Opt-in quote form instead of collecting residents' contacts. Contacts shown are only public business listings from Overture places. | DPDP Act 2023: personal data needs consent. The consent text is stored with each lead. |

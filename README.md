@@ -78,7 +78,7 @@ Claude Code wrote most of the code, and every commit is co-authored with it. My 
 | `pipeline/` | Python pipeline. `build_pincode.py` is the entry point; `lib/` has geo, overture, solar, scoring, address, sunlight, ai_summary, publish. |
 | `pipeline/data/` | `config.json` (every assumption), `tariffs.json`, `pincode_centroids.csv`. |
 | `web/` | Static site: `index.html`, `app.js`, `styles.css`. No build step. MapLibre on OpenFreeMap tiles. |
-| `functions/api/` | Pages Functions: `pincode/[pin]`, `status/[pin]`, `lead`. |
+| `functions/api/` | Pages Functions: `pincode/[pin]`, `status/[pin]`, `human`, `lead`. |
 | `migrations/` | D1 schema. |
 | `evals/` | Number-faithfulness cases and roof-area ground truth. |
 | `docs/` | PRD, decisions, evals write-up. |
@@ -135,9 +135,11 @@ and says new ones can't be built yet.
    npx wrangler pages secret put GH_TOKEN --project-name solar-rooftop-finder
    ```
 
-3. **Quote form.** Create a Turnstile widget for `solar.adityabal.com`, put its site key in
-   `wrangler.toml` as `TURNSTILE_SITE_KEY`, and the secret with
-   `npx wrangler pages secret put TURNSTILE_SECRET_KEY --project-name solar-rooftop-finder`.
+3. **Human check on pincode searches.** `wrangler.toml` holds the public site key of the Turnstile widget
+   that adityabal.com uses, which also covers this subdomain. Add that widget's secret with
+   `npx wrangler pages secret put TURNSTILE_SECRET_KEY --project-name solar-rooftop-finder`, then deploy.
+   Until the secret is set, searches work without the check.
+4. **Quote form.** With the human check on, set `LEADS_OPEN = "true"` in `wrangler.toml` and deploy.
 
 ### Staying at ₹0
 

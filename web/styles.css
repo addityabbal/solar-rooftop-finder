@@ -50,6 +50,8 @@ h1 { font-size: clamp(1.9rem, 5vw, 2.8rem); line-height: 1.1; margin: 8px 0; let
 
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
 .status { margin: 16px 0; display: flex; gap: 12px; align-items: center; }
+.human { margin: 16px 0; min-height: 65px; }
+.human[hidden] { display: none; }
 .spinner { width: 20px; height: 20px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--sun); animation: spin 0.9s linear infinite; flex: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 

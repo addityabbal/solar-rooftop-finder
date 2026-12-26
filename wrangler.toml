@@ -7,8 +7,11 @@ compatibility_date = "2026-11-01"
 [vars]
 GH_REPO = "addityabbal/solar-rooftop-finder"
 DAILY_BUILD_CAP = "25"
-# Public Turnstile site key (not a secret). Set it, plus the TURNSTILE_SECRET_KEY secret, to open the quote form.
-# TURNSTILE_SITE_KEY = ""
+# Public Turnstile site key (not a secret), the same widget as adityabal.com. The human check on pincode
+# searches turns on once the TURNSTILE_SECRET_KEY secret is set too.
+TURNSTILE_SITE_KEY = "0x4AAAAAAF_O6R3MA5HcxYls"
+# Set to "true" to open the quote form. It also needs both Turnstile keys.
+LEADS_OPEN = "false"
 
 # Secrets (never in this file):
 #   npx wrangler pages secret put GH_TOKEN              # fine-grained, this repo only, "Actions: write"

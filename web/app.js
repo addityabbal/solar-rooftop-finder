@@ -20,6 +20,57 @@ const colorFor = (score) => RAMP[Math.min(RAMP.length - 1, Math.floor(score / 20
 
 const state = { data: null, lang: "en", selected: null, sort: { key: "rank", asc: true }, map: null, pollTimer: null, seq: 0 };
 
+// ------------------------------------------------------------------ human check (Cloudflare Turnstile)
+
+let turnstileScript = null;
+function loadTurnstile() {
+  turnstileScript ??= new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    s.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error("turnstile")));
+    s.onerror = () => { s.remove(); reject(new Error("turnstile")); };
+    document.head.appendChild(s);
+  }).catch((err) => { turnstileScript = null; throw err; });
+  return turnstileScript;
+}
+
+let dropCheck = null; // ends the check of an earlier search
+/** Shows the check. Resolves to "" once the server confirms a pass, or else to what to tell the visitor. */
+async function checkHuman(siteKey) {
+  dropCheck?.();
+  setStatus("Checking that you're human…");
+  let turnstile;
+  try { turnstile = await loadTurnstile(); } catch {
+    return "The human check didn't load. Turn off any ad blocker for this page, or check your connection, then search again.";
+  }
+  dropCheck?.();
+  const box = $("#human");
+  let widget = null;
+  box.hidden = false;
+  const token = await new Promise((resolve) => {
+    dropCheck = () => resolve(null);
+    widget = turnstile.render(box, {
+      sitekey: siteKey, action: "solar", size: "flexible", retry: "never",
+      callback: resolve,
+      "error-callback": () => { resolve(null); return true; },
+      "unsupported-callback": () => resolve(null),
+      "before-interactive-callback": () => setStatus("Tick the box to show you're human.", false),
+      "after-interactive-callback": () => setStatus("Checking that you're human…"),
+    });
+  }).catch(() => null);
+  dropCheck = null;
+  if (widget != null) turnstile.remove(widget);
+  box.hidden = true;
+  const failed = "The human check didn't go through. Please search again.";
+  if (!token) return failed;
+  try {
+    const res = await fetch("/api/human", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
+    return res.ok ? "" : res.status === 403 ? failed : "We couldn't confirm the human check. Please search again in a minute.";
+  } catch {
+    return "Couldn't reach the server. Check your connection and try again.";
+  }
+}
+
 // ------------------------------------------------------------------ search
 
 function showError(msg) {
@@ -35,7 +86,7 @@ function setStatus(html, spinning = true) {
   el.innerHTML = `${spinning ? '<span class="spinner" aria-hidden="true"></span>' : ""}<div>${html}</div>`;
 }
 
-async function load(pin, push = true) {
+async function load(pin, push = true, checked = false) {
   clearTimeout(state.pollTimer);
   showError("");
   if (!PIN.test(pin)) { showError("Enter a six-digit pincode. The first digit can't be 0."); return; }
@@ -43,6 +94,7 @@ async function load(pin, push = true) {
   $("#lead-form").pin.value ||= pin;
   if (push) history.pushState({ pin }, "", `?pin=${pin}`);
   const seq = ++state.seq;
+  dropCheck?.();
   setStatus(`Loading pincode ${pin}…`);
   let res;
   try {
@@ -55,6 +107,13 @@ async function load(pin, push = true) {
   const body = await res.json().catch(() => ({}));
   if (res.status === 200) { setStatus(""); render(body); return; }
   $("#result").hidden = true;
+  if (res.status === 403 && body.status === "human_check" && !checked) {
+    const problem = await checkHuman(body.siteKey);
+    if (seq !== state.seq) return;
+    if (problem) { setStatus(problem, false); return; }
+    return load(pin, false, true);
+  }
+  if (res.status === 403) { setStatus("The human check didn't go through. Please make sure cookies are allowed, then search again.", false); return; }
   if (res.status === 202) { setStatus(buildingMessage(pin, body.status)); poll(pin, seq); return; }
   if (res.status === 429) { setStatus(`Today's limit of new pincode builds is used up. Ready pincodes still work; try ${pin} again tomorrow.`, false); return; }
   if (res.status === 503) { setStatus(body.message || "New pincodes can't be built right now. Try one of the ready pincodes.", false); return; }
@@ -319,11 +378,9 @@ async function setupLead() {
     msg.textContent = "Quote requests open soon.";
     return;
   }
-  const s = document.createElement("script");
-  s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
-  s.async = true;
-  document.head.appendChild(s);
-  $("#turnstile").innerHTML = `<div class="cf-turnstile" data-sitekey="${esc(info.siteKey)}"></div>`;
+  let widget = null;
+  loadTurnstile().then((ts) => { widget = ts.render($("#turnstile"), { sitekey: info.siteKey, action: "lead" }); })
+    .catch(() => { msg.textContent = "The human check didn't load. Turn off any ad blocker for this page, then reload."; });
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -349,7 +406,7 @@ async function setupLead() {
       msg.textContent = "Thank you. An installer may call you about a quote.";
     } catch (err) {
       msg.textContent = err.message;
-      window.turnstile?.reset();
+      if (widget != null) window.turnstile?.reset(widget);
     } finally {
       form.querySelector("button[type=submit]").disabled = false;
     }

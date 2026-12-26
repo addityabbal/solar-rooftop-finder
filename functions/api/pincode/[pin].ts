@@ -1,17 +1,22 @@
 // GET /api/pincode/:pin
+// 403 human_check until the visitor passes the human check (see _shared.ts), then
 // 200 + result JSON when the pincode is in KV; otherwise queue one GitHub Actions build (202).
-import { type Env, PIN, json } from "../../_shared";
+import { type Env, PIN, checkOn, hasPassed, json } from "../../_shared";
 
 const STALE_MINUTES = 30; // a queued/running build older than this may be retried
 
-export const onRequestGet: PagesFunction<Env> = async ({ params, env }) => {
+export const onRequestGet: PagesFunction<Env> = async ({ request, params, env }) => {
   const pin = String(params.pin);
   if (!PIN.test(pin)) return json({ error: "invalid pincode" }, 400);
+
+  if (checkOn(env) && !(await hasPassed(request, env))) {
+    return json({ status: "human_check", siteKey: env.TURNSTILE_SITE_KEY }, 403);
+  }
 
   const hit = await env.RESULTS.get(`pin:${pin}`, "text");
   if (hit) {
     return new Response(hit, {
-      headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=86400" },
+      headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "private, max-age=86400" },
     });
   }
 
